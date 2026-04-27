@@ -1,0 +1,72 @@
+WebUI running at http://127.0.0.1:8001
+INFO:     127.0.0.1:10212 - "POST /api/session/reset HTTP/1.1" 200 OK
+[04/26/26 21:22:47] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:10212 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:22:50] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:10212 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:03] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:11701 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:16] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:11631 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:17] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:11631 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:23] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:9401 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:36] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:9424 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:37] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:9424 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:47] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:4780 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:23:55] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:3653 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:24:23] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:6312 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:24:25] INFO     LLM round 1                                       
+[04/26/26 21:24:27] INFO     Tool call: write {'path': 'workspace/1.jpg',      
+                             'content':                                        
+                             '这是一个文本文件，无法直接创建图片。请提供小猫的 
+                             具体描述或要求以生成相应的图像文件.'}             
+                    INFO     LLM round 2                                       
+[04/26/26 21:24:39] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:3267 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:24:40] INFO     LLM round 1                                       
+[04/26/26 21:24:42] INFO     Tool call: write {'path': 'workspace/1.jpg',      
+                             'content':                                        
+                             '这是一个描述：黄色的小猫，萌萌的，毛茸茸的，眼睛 
+                             大大的，神情可爱。'}                              
+                    INFO     LLM round 2                                       
+[04/26/26 21:24:52] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:13747 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:24:53] INFO     LLM round 1                                       
+[04/26/26 21:24:55] INFO     Tool call: activate_skill {'name': 'create-image'}
+                    INFO     LLM round 2                                       
+[04/26/26 21:25:23] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:3320 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:25:24] INFO     LLM round 1                                       
+[04/26/26 21:25:25] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 2                                       
+[04/26/26 21:25:32] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:8474 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:25:33] INFO     LLM round 1                                       
+[04/26/26 21:25:34] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 2                                       
+[04/26/26 21:25:35] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 3                                       
+[04/26/26 21:25:37] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 4                                       
+[04/26/26 21:25:45] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:4467 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:25:46] INFO     LLM round 1                                       
+[04/26/26 21:25:47] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 2                                       
+[04/26/26 21:25:48] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 3                                       
+[04/26/26 21:25:50] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 4                                       
+[04/26/26 21:25:52] INFO     Tool call: bash {'command': 'rm workspace/1.jpg'} 
+                    INFO     LLM round 5                                       
+[04/26/26 21:26:11] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:13418 - "POST /api/chat/stream HTTP/1.1" 200 OK
+[04/26/26 21:26:14] INFO     WebUI stream request received                     
+INFO:     127.0.0.1:13418 - "POST /api/chat/stream HTTP/1.1" 200 OK

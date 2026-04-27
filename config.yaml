@@ -1,0 +1,24 @@
+active_provider: kimi
+
+providers:
+  kimi:
+    model: kimi-k2.5
+  qwen:
+    model: qwen-vl-max
+  deepseek:
+    model: deepseek-chat
+  chatgpt:
+    model: gpt-4o-mini
+
+skills:
+  dir: ./skills
+  enabled: null
+
+agent:
+  max_iterations: 15
+
+webui:
+  host: 127.0.0.1
+  port: 8000
+  stream: true
+  keep_history_in_memory: true

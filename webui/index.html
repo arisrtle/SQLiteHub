@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQLiteHub by David ZHANG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-50 text-neutral-900">
+  <div class="mx-auto flex h-screen max-w-5xl flex-col px-4 py-4">
+    <header class="flex items-center justify-between border-b border-neutral-200 pb-3">
+      <div>
+        <h1 class="text-lg font-semibold">SQLiteHub by David ZHANG</h1>
+        <p class="text-sm text-neutral-500">SQLite-powered AI Agent</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="newChatBtn" class="rounded border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100">New Chat</button>
+        <select id="providerSelect" class="rounded border border-neutral-300 bg-white px-3 py-2 text-sm"></select>
+      </div>
+    </header>
+    <main id="feed" class="mt-4 flex-1 overflow-y-auto rounded border border-neutral-200 bg-white p-4"></main>
+    <div id="uploadList" class="mt-3 flex flex-wrap gap-2 text-sm text-neutral-600"></div>
+    <footer class="mt-3 rounded border border-neutral-200 bg-white p-3">
+      <div id="dropZone" class="flex items-end gap-3">
+        <input id="fileInput" type="file" multiple class="hidden">
+        <button id="uploadBtn" class="rounded border border-neutral-300 px-3 py-2 hover:bg-neutral-100">Upload</button>
+        <textarea id="messageInput" rows="3" class="min-h-[72px] flex-1 resize-none rounded border border-neutral-300 px-3 py-2 outline-none focus:border-indigo-600" placeholder="Type your message..."></textarea>
+        <button id="sendBtn" class="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">Send</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const feed = document.getElementById("feed");
+    const providerSelect = document.getElementById("providerSelect");
+    const messageInput = document.getElementById("messageInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const fileInput = document.getElementById("fileInput");
+    const uploadList = document.getElementById("uploadList");
+    const newChatBtn = document.getElementById("newChatBtn");
+    const dropZone = document.getElementById("dropZone");
+    let pendingUploads = [];
+    let history = [];
+
+    init();
+
+    async function init() {
+      await loadProviders();
+      bindEvents();
+    }
+
+    async function loadProviders() {
+      const response = await fetch("/api/providers");
+      const providers = await response.json();
+      const saved = localStorage.getItem("mini-agent-provider") || "kimi";
+      providerSelect.innerHTML = providers.map(item => {
+        const flag = item.configured ? "" : " (not configured)";
+        return `<option value="${item.name}">${item.name}${flag}</option>`;
+      }).join("");
+      providerSelect.value = providers.some(item => item.name === saved) ? saved : providers[0].name;
+    }
+
+    function bindEvents() {
+      providerSelect.addEventListener("change", () => localStorage.setItem("mini-agent-provider", providerSelect.value));
+      uploadBtn.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", () => uploadFiles([...fileInput.files]));
+      sendBtn.addEventListener("click", sendMessage);
+      newChatBtn.addEventListener("click", resetConversation);
+      messageInput.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+      ["dragenter", "dragover"].forEach(name => dropZone.addEventListener(name, event => {
+        event.preventDefault();
+        dropZone.classList.add("ring-2", "ring-indigo-600");
+      }));
+      ["dragleave", "drop"].forEach(name => dropZone.addEventListener(name, event => {
+        event.preventDefault();
+        dropZone.classList.remove("ring-2", "ring-indigo-600");
+      }));
+      dropZone.addEventListener("drop", event => uploadFiles([...event.dataTransfer.files]));
+    }
+
+    async function uploadFiles(files) {
+      if (!files.length) return;
+      const form = new FormData();
+      files.forEach(file => form.append("files", file));
+      const response = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await response.json();
+      const paths = data.paths || [data.path];
+      pendingUploads.push(...paths);
+      renderUploads();
+    }
+
+    function renderUploads() {
+      uploadList.innerHTML = pendingUploads.map(path => `<span class="rounded bg-neutral-100 px-2 py-1">${path.split("/").pop()}</span>`).join("");
+    }
+
+    async function resetConversation() {
+      history = [];
+      pendingUploads = [];
+      renderUploads();
+      feed.innerHTML = "";
+      await fetch("/api/session/reset", { method: "POST" });
+    }
+
+    async function sendMessage() {
+      const text = messageInput.value.trim();
+      if (!text && !pendingUploads.length) return;
+      appendBubble("user", text || "(no text)", pendingUploads);
+      const agentBox = appendAgentBox();
+      const body = {
+        text,
+        image_paths: pendingUploads,
+        provider: providerSelect.value,
+        history,
+        confirmed_delete: false,
+        delete_targets: []
+      };
+      messageInput.value = "";
+      pendingUploads = [];
+      renderUploads();
+      sendBtn.disabled = true;
+      try {
+        await streamChat(body, agentBox);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    async function streamChat(body, agentBox) {
+      const response = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalReply = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split("\n\n");
+        buffer = chunks.pop();
+        for (const chunk of chunks) {
+          const outcome = await handleEventBlock(chunk, agentBox, reply => finalReply = reply, body);
+          if (outcome === "resent") return;
+        }
+      }
+      history.push({ role: "user", content: buildHistoryText(body.text, body.image_paths) });
+      history.push({ role: "assistant", content: finalReply });
+    }
+
+    async function handleEventBlock(block, agentBox, setFinal, body) {
+      const lines = block.split("\n");
+      let eventName = "";
+      let dataText = "";
+      for (const line of lines) {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        if (line.startsWith("data:")) dataText += line.slice(5).trim();
+      }
+      if (!eventName || !dataText) return;
+      const data = JSON.parse(dataText);
+      if (eventName === "tool_call") appendStep(agentBox, `tool ${data.name}(${summarizeArgs(data.args)})`);
+      if (eventName === "tool_result") appendStep(agentBox, data.result, true);
+      if (eventName === "message_delta") appendReply(agentBox, data.text);
+      if (eventName === "error") appendError(agentBox, data.message);
+      if (eventName === "done") setFinal(data.reply);
+      if (eventName === "confirm_required") {
+        if (Array.isArray(data.targets) && data.targets.length) {
+          body.delete_targets = data.targets;
+        }
+        const targetText = (data.targets || []).join("\n");
+        const accepted = window.confirm(`${data.message}\n\n${targetText}`);
+        if (!accepted) {
+          appendError(agentBox, "Delete operation cancelled.");
+          return "cancelled";
+        }
+        body.confirmed_delete = true;
+        await streamChat(body, agentBox);
+        return "resent";
+      }
+      return "";
+    }
+
+    function summarizeArgs(args) {
+      const raw = JSON.stringify(args);
+      return raw.length > 60 ? raw.slice(0, 57) + "..." : raw;
+    }
+
+    function appendBubble(role, text, files = []) {
+      const wrapper = document.createElement("div");
+      wrapper.className = `mb-4 flex ${role === "user" ? "justify-end" : "justify-start"}`;
+      const bubble = document.createElement("div");
+      bubble.className = `max-w-[80%] rounded border px-4 py-3 text-sm ${role === "user" ? "border-indigo-200 bg-indigo-50" : "border-neutral-200 bg-neutral-50"}`;
+      bubble.innerHTML = `<div class="mb-1 text-xs text-neutral-500">${role === "user" ? "User" : "Agent"}</div><div class="whitespace-pre-wrap"></div>`;
+      bubble.querySelector("div:last-child").textContent = text;
+      if (files.length) {
+        const fileWrap = document.createElement("div");
+        fileWrap.className = "mt-2 flex flex-wrap gap-2";
+        files.forEach(item => {
+          const tag = document.createElement("span");
+          tag.className = "rounded bg-white px-2 py-1 text-xs text-neutral-600";
+          tag.textContent = item.split("/").pop();
+          fileWrap.appendChild(tag);
+        });
+        bubble.appendChild(fileWrap);
+      }
+      wrapper.appendChild(bubble);
+      feed.appendChild(wrapper);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function appendAgentBox() {
+      const wrapper = document.createElement("div");
+      wrapper.className = "mb-4 flex justify-start";
+      const bubble = document.createElement("div");
+      bubble.className = "max-w-[80%] rounded border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm";
+      bubble.innerHTML = `
+        <div class="mb-1 text-xs text-neutral-500">Agent</div>
+        <div class="space-y-2">
+          <div class="steps space-y-1 text-xs text-neutral-600"></div>
+          <div class="reply whitespace-pre-wrap text-sm text-neutral-900"></div>
+          <div class="error text-sm text-red-600"></div>
+        </div>
+      `;
+      wrapper.appendChild(bubble);
+      feed.appendChild(wrapper);
+      feed.scrollTop = feed.scrollHeight;
+      return bubble;
+    }
+
+    function appendStep(box, text, isResult = false) {
+      const line = document.createElement("details");
+      line.className = "rounded border border-neutral-200 bg-white px-2 py-1";
+      line.innerHTML = `<summary class="cursor-pointer">${isResult ? "Result" : "Tool"} </summary><div class="mt-2 whitespace-pre-wrap"></div>`;
+      line.querySelector("div").textContent = text;
+      box.querySelector(".steps").appendChild(line);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function appendReply(box, text) {
+      const reply = box.querySelector(".reply");
+      reply.textContent += text;
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function appendError(box, text) {
+      box.querySelector(".error").textContent = text;
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function buildHistoryText(text, files) {
+      if (!files.length) return text;
+      return `${text}\n${files.map(item => `[file] ${item}`).join("\n")}`;
+    }
+  </script>
+</body>
+</html>
